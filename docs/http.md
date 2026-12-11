@@ -19,9 +19,44 @@
 | POST | /v1/operate | command、payload、expected_generation |
 | GET | /v1/audit | after |
 | GET | /v1/measurements | generation |
+| GET | /v1/handover/stats | 两版检索数、退回数与精确变化值 |
+| GET | /v1/handover/receipts | version（old/new 或 旧版/新版）、limit；单查某版退回回执 |
+| GET | /v1/handover/sheets | sheet_id 或 key（重试编号），缺省列出本账号交班单 |
+| POST | /v1/handover/retrievals | `{"events":[{"id","version","district"?}]}` 批量登记检索指引 |
+| POST | /v1/handover/receipts | `{"receipt_id","version","search_id"?,"district"?,"note"?}` 退回回执，按编号去重 |
+| POST | /v1/handover/sheets | `{"district"?}` 或显式 `{"versions":{"old":{searches,returns},"new":{...}}}`，需 Idempotency-Key |
+| POST | /v1/handover | 与 `/v1/handover/sheets` 等价的通用变更命令，走同一套重试编号 |
 
 变更请求需指定 Idempotency-Key。同账号使用相同键重放内容会读回原结果。换内容须换键。
 输入错误、未授权、版本冲突分别返回 400、401/403、409。错误响应带 error 和 message。
+
+## 夜班交班单
+
+交班单比较新旧两版检索指引的退回占比，只签一个变化值：
+
+```text
+change = new.returns / new.searches - old.returns / old.searches
+```
+
+计算使用精确有理数（`fractions.Fraction`）后再输出浮点，不做固定小数位舍入，
+因此 `1/1600 - 1/1601 = 1/2561600 ≈ 3.9038101186758275e-07` 不会被
+六位小数舍入成“两版持平”。响应同时给出 `change_exact`（分子/分母）和
+`change`（浮点，非零差值相对误差远小于百万分之一；确实持平时为整数 `0`）。
+`direction` 为 `up`/`down`/`flat`：上升时 `decision=review_new`（复查新版）；
+持平或下降时 `decision=review_old`（唯一复查名额留给旧版）。
+
+每张交班单是签出时刻的不可变快照，完整保存在 `handover_sheets.snapshot`
+与幂等请求响应中。回传断线后用**同一 Idempotency-Key、同一请求体**重试，
+读回签出时的整张单（含当时两版计数与变化值），即使此后又有迟到回执；
+换一个新键开单才按最新的检索与退回记录重新计算。退回回执按
+`receipt_id` 主键去重，同一张回执重送只计一次（再次提交返回
+`recorded=false`）。四个片区并发各开六张时，开单为短小的 SQLite
+聚合加快照写入，第 95 百分位用时远低于 60 毫秒。
+
+本地可用 `python3 -m app --db data/handover.sqlite3 handover-story`
+在一个新库上按题面时间线演练并自检（签字单 1601/1 对 1600/1、
+旧版补回、同号重试快照、新版迟到与回执重送），输出 `passed` 与逐项检查。
+
 
 ## 变更发布
 

@@ -30,6 +30,25 @@ python3 -m app deltas --limit 4
 正常样例首条结果为 `H-10`。异常样例结果为空或需澄清。
 可在已配置 pytest 的测试环境中运行 `pytest -q`。
 
+## 夜班交班单
+
+交班单按 `新版退回数/新版检索数 - 旧版退回数/旧版检索数` 签署唯一变化值，
+用精确分数计算方向（不做固定小数位舍入）：上升查新版，持平或下降把唯一
+复查名额留给旧版。签字单是不可变快照，同重试编号（Idempotency-Key）
+重放读回签出时整张单；换号新单才纳入迟到/补回回执；退回回执按编号去重。
+
+```sh
+export CATALOG_DB=data/handover.sqlite3
+python3 -m app handover-story          # 按 1601/1 对 1600/1 的时间线自检
+python3 -m app handover-seed           # 只写入换版当天签字基线
+python3 -m app handover-stats          # 查看当前变化值与方向
+python3 -m app handover-receipts --version old
+python3 -m app handover-sheet sheet.json --key shift-20261211-night
+```
+
+完整验收用例在 `tests/test_handover.py`（含四片区各六张并发开单的
+p95 ≤ 60ms 校验）。HTTP 字段见 [HTTP 字段](docs/http.md)。
+
 ## 业务流程
 
 - 按账期查现行坐席指引。
@@ -71,6 +90,7 @@ app/                  Python 应用入口、命令和 HTTP 服务
   mutations.py        在同一事务内执行领域操作和重新发布
   feedback.py        曝光与反馈登记
   journal.py         幂等回执和审计事件
+  handover.py        夜班交班单：退回占比精确变化值、签出快照、回执去重与并发开单
   domain/            本业务查询、写入规则与演示数据
     contracts.py    项目约定、演示数据和可用操作
     engine.py       在线检索、推荐或答案选择

@@ -55,6 +55,15 @@ def dispatch_get(service, actor, path, query):
         return {"events": service.events(actor, query_integer(query, "after", 0))}
     if path == "/v1/measurements":
         return service.measurements(actor, query_integer(query, "generation"))
+    if path == "/v1/handover/stats":
+        return service.handover_stats(actor)
+    if path == "/v1/handover/receipts":
+        return service.handover_receipts(
+            actor, query.get("version"), query_integer(query, "limit", 200))
+    if path == "/v1/handover/sheets":
+        return service.handover_sheets(
+            actor, sheet_id=query.get("sheet_id"), key=query.get("key"),
+            limit=query_integer(query, "limit", 100))
     raise Missing("No such endpoint")
 
 
@@ -65,7 +74,16 @@ def dispatch_post(service, actor, path, payload, key):
         return service.preview(actor, payload)
     if path == "/v1/feedback":
         return service.add_feedback(actor, payload)
-    commands = {"ingest", "stage", "publish", "rollback", "operate"}
+    if path == "/v1/handover/receipts":
+        return service.record_handover_receipt(actor, payload)
+    if path == "/v1/handover/retrievals":
+        return service.record_handover_retrievals(actor, payload)
+    if path == "/v1/handover/sheets":
+        return service.create_handover_sheet(actor, payload, key)
+    commands = {"ingest", "stage", "publish", "rollback", "operate",
+                "handover", "handover_sheet", "handover-sheet", "open_handover_sheet",
+                "handover_receipt", "handover-receipt",
+                "handover_retrievals", "handover-retrievals"}
     prefix = "/v1/"
     if path.startswith(prefix) and path[len(prefix):] in commands:
         return service.edit(actor, path[len(prefix):], payload, key)

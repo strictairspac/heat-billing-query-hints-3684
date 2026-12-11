@@ -15,6 +15,10 @@ class Store:
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys=ON")
         db.execute("PRAGMA busy_timeout=4000")
+        # WAL plus NORMAL keeps each signed-sheet commit cheap under the
+        # four-district concurrent opening pattern while staying crash-safe
+        # for this local SQLite workload.
+        db.execute("PRAGMA synchronous=NORMAL")
         return db
 
     def initialize(self):

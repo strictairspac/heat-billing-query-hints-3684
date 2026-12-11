@@ -1,4 +1,4 @@
-VERSION = 1
+VERSION = 2
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS documents (
@@ -76,7 +76,35 @@ CREATE TABLE IF NOT EXISTS responses (
     created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (impression, item, event)
 );
+CREATE TABLE IF NOT EXISTS handover_retrievals (
+    id TEXT PRIMARY KEY,
+    version TEXT NOT NULL CHECK(version IN ('old','new')),
+    district TEXT NOT NULL DEFAULT '',
+    actor TEXT NOT NULL,
+    created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS handover_receipts (
+    receipt_id TEXT PRIMARY KEY,
+    version TEXT NOT NULL CHECK(version IN ('old','new')),
+    retrieval_id TEXT NOT NULL DEFAULT '',
+    district TEXT NOT NULL DEFAULT '',
+    actor TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS handover_sheets (
+    sheet_id TEXT PRIMARY KEY,
+    actor TEXT NOT NULL,
+    retry_key TEXT NOT NULL,
+    district TEXT NOT NULL DEFAULT '',
+    snapshot TEXT NOT NULL,
+    created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (actor, retry_key)
+);
 CREATE INDEX IF NOT EXISTS changes_by_document ON changes(document_id, change_no DESC);
 CREATE INDEX IF NOT EXISTS impression_actor ON impressions(actor, generation);
 CREATE INDEX IF NOT EXISTS journal_generation ON journal(generation, event DESC);
+CREATE INDEX IF NOT EXISTS handover_retrievals_version ON handover_retrievals(version);
+CREATE INDEX IF NOT EXISTS handover_receipts_version ON handover_receipts(version);
+CREATE INDEX IF NOT EXISTS handover_sheets_actor ON handover_sheets(actor);
 """
