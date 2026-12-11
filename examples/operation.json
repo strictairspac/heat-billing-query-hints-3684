@@ -1,0 +1,11 @@
+{
+  "command": "approve_hint",
+  "expected_generation": 1,
+  "payload": {
+    "period": "DEC26",
+    "query_phrase": "valve hours",
+    "hint": "H-10",
+    "edition": 1,
+    "review_slip": "REV-21"
+  }
+}
